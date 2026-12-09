@@ -1446,6 +1446,8 @@ function resume(kind) {
   saveGame();
   const g = GAMES[kind];
   S = { k: 1, sol: g.cats?.map((c, r) => r * g.n + c), rule: '', col: [...Array(g.n).keys()], max: 3, ...g, kind, daily: kind === 'daily', placed: new Set(g.placed), x: new Set(g.x), over: false, hist: [], start: Date.now() - g.sec * 1000 };
+  // saves from before the update still hold the free starting cat of early levels: take it back out
+  if (isLv(S) && S.level <= 15 && S.placed.size === 1 && S.placed.has(S.sol[S.sol.length >> 1])) { S.placed.clear(); S.x.clear(); }
   buildBoard(); paint(); paintHint();
   pausedAt = 0; show('game');
 }
