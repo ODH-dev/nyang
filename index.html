@@ -597,7 +597,7 @@
     <li><span class="n">3</span>같은 색 구역에도 한 마리씩</li>
     <li><span class="n">4</span>고양이끼리는 대각선으로도 붙으면 안 돼요</li>
     <li><span class="n">2</span>레벨 31부터는 줄마다, 색마다 고양이가 두 마리씩이에요 (냥냥 점프 판만 한 마리)</li>
-    <li><span class="n"><svg class="ic" style="width:16px;height:16px"><use href="#i-star"/></svg></span>5레벨마다 특별 판이 나와요. 냥냥 점프는 체스 나이트 자리도 금지, 작은 방은 구역마다 한 마리, 뚱냥이는 줄·색마다 세 마리(뚱냥이는 두 마리로 쳐요), 색 없는 방은 색 없이 줄만 맞춰요.</li>
+    <li><span class="n"><svg class="ic" style="width:16px;height:16px"><use href="#i-star"/></svg></span>5레벨마다 특별 판이 나와요. 냥냥 점프는 체스 나이트 자리도 금지, 작은 방은 구역마다 한 마리, 색 없는 방은 색 없이 줄만 맞춰요.</li>
     <li><span class="n"><svg class="ic" style="width:16px;height:16px"><use href="#i-x"/></svg></span>한 번 탭하면 고양이가 없는 칸에 X를 표시해요. 손가락으로 밀면 여러 칸을 한 번에 표시해요.</li>
     <li><span class="n"><svg class="ic" style="width:16px;height:16px"><use href="#i-paw"/></svg></span>두 번 탭하면 고양이를 놓아요. 틀리면 하트가 하나 줄어요.</li>
     <li><span class="n"><svg class="ic" style="width:16px;height:16px"><use href="#i-bulb"/></svg></span>힌트는 개수가 정해져 있어요. 한 판 깰 때마다 하나씩 다시 생겨요.</li>
@@ -1191,8 +1191,8 @@ const special = l => {
   const n = lvSize(l);
   if (l % 5 || restLevel(l) || n < 7) return '';
   if (l <= 30 || l % 10 === 5) return n >= 10 ? 'small' : 'knight';
-  // past 30, the round tens bring the newer boards: 뚱냥이 on 9x9 and 10x10 (11x11 takes too long to build), 색 없는 방 on 8x8 to 10x10
-  return n === 8 ? 'open' : n === 9 ? 'fat' : n === 10 ? (l % 20 ? 'open' : 'fat') : 'small';
+  // past 30, the round tens bring 색 없는 방 on 8x8 to 10x10
+  return n <= 10 ? 'open' : 'small';
 };
 const RULE_NAME = { knight: '냥냥 점프', small: '작은 방', fat: '뚱냥이', open: '색 없는 방' };
 const LEVEL_NAME = { 5: '처음', 6: '쉬움', 7: '보통', 8: '어려움', 9: '아주 어려움', 10: '두 마리', 11: '두 마리 큰 판' };
