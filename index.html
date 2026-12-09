@@ -62,7 +62,7 @@
   .cell{position:relative;aspect-ratio:1;padding:0;margin:0;border:0;border-radius:0;background:none;box-shadow:none;
     animation:tileIn .35s ease-out backwards;animation-delay:var(--d)}
   .cell::before{content:"";position:absolute;inset:var(--it) var(--ir) var(--ib) var(--il);border-radius:24%;
-    background:linear-gradient(165deg,color-mix(in srgb,var(--tile),#fff 40%),var(--tile) 50%,color-mix(in srgb,var(--tile),#000 6%));
+    background:linear-gradient(165deg,color-mix(in srgb,var(--tile),#fff 22%),var(--tile) 50%,color-mix(in srgb,var(--tile),#000 6%));
     box-shadow:inset 0 -4px 0 color-mix(in srgb,var(--tile),#000 16%),inset 0 2px 1px rgba(255,255,255,.75),0 2px 3px rgba(91,64,40,.2);transition:transform .1s}
   .cell:active{transform:none}
   .cell:active::before{transform:translateY(1px) scale(.96)}
@@ -169,7 +169,7 @@
   .fc svg{max-width:88%}
   .fc.half svg{filter:grayscale(.3) opacity(.75)}
   .fc.half::after{content:"1";position:absolute;right:-4px;bottom:-4px;width:15px;height:15px;border-radius:50%;background:#FFB13B;color:#fff;font:700 10px/15px var(--text);text-align:center}
-  .fc{position:relative;width:30px;height:30px;border-radius:10px;background:color-mix(in srgb,var(--tile),#fff 35%);display:grid;place-items:center;
+  .fc{position:relative;width:30px;height:30px;border-radius:10px;background:color-mix(in srgb,var(--tile),#fff 12%);display:grid;place-items:center;
     box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--tile),#000 12%)}
   .fc svg{width:26px;height:26px;filter:grayscale(1) opacity(.35);transition:filter .3s}
   .fc.on svg{filter:none;animation:pop .4s cubic-bezier(.34,1.56,.64,1)}
@@ -927,7 +927,7 @@ function tune(p, target, tries = 300) {
 }
 
 // --- look ---
-const TILE = ['#FF9FB8','#FFA552','#FFDC5E','#9BD46E','#5FCFC0','#7CC0F2','#9AA2F7','#D29EF2','#B9936C','#FF7F7F','#B8ADA4'];
+const TILE = ['#FF5C9D','#FF8A1F','#FFD21F','#43C94A','#1FC9D6','#3B82F6','#8B5CF6','#E05CE6','#A8703A','#EF4444','#9CA3AF'];
 // Accessories unlock every 10 cleared levels; `at` is how many levels must be cleared.
 const ITEMS = [
   { id: 'ribbon', name: '분홍 리본', color: '#FF7FA8', at: 0 }, { id: 'flower', name: '노란 꽃', color: '#FFD54A', at: 10 },
