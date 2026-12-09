@@ -1364,7 +1364,8 @@ const REC = loadRec();
 // Every board ever dealt is remembered (as a short hash) so it is never dealt again.
 const boardKey = reg => { let h = 2166136261; for (const v of reg.flat()) h = Math.imul(h ^ v, 16777619); return (h >>> 0).toString(36) + reg.length; };
 const SEEN = new Set((() => { try { return JSON.parse(localStorage.getItem('nyang-boards')) || []; } catch { return []; } })());
-function saveSeen() { try { localStorage.setItem('nyang-boards', JSON.stringify([...SEEN])); } catch {} }
+// keep only the newest 30000 boards (~360KB) so endless play never fills the phone's storage for this page
+function saveSeen() { const all = [...SEEN]; if (all.length > 30000) { SEEN.clear(); all.slice(-30000).forEach(k => SEEN.add(k)); } try { localStorage.setItem('nyang-boards', JSON.stringify([...SEEN])); } catch {} }
 // One unfinished game per kind (level, daily, free) survives leaving the page.
 const GAMES = (() => { try { return JSON.parse(localStorage.getItem('nyang-games')) || {}; } catch { return {}; } })();
 function saveGame() {
