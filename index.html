@@ -1017,6 +1017,8 @@ let S, size = 8;
 const lvSize = l => l <= 5 ? 5 : l <= 15 ? 6 : l <= 30 ? 7 : l <= 50 ? 8 : l <= 60 ? 9 : l <= 80 || restLevel(l) ? 10 : 11;
 // 10x10 and up hide two cats in every row, column and color
 const perLine = n => n >= 10 ? 2 : 1;
+// levels past 30 hide two cats on 8x8 and 9x9 too, except the '냥냥 점프' boards, which stay one cat
+const lvTwo = l => lvSize(l) >= 10 || (l > 30 && special(l) !== 'knight');
 // every 5th level (not a breather) is special: '냥냥 점프' on 1-cat sizes (needs 7x7 or more), '작은 방' on 2-cat sizes
 const special = l => l % 5 || restLevel(l) || lvSize(l) < 7 ? '' : lvSize(l) >= 10 ? 'small' : 'knight';
 const RULE_NAME = { knight: '냥냥 점프', small: '작은 방' };
@@ -1041,6 +1043,7 @@ const roomOf = l => { const i = Math.floor((l - 1) / 10), [name, color] = ROOMS[
 const setRoom = l => document.documentElement.style.setProperty('--room', roomOf(l).color);
 // --- stars, combo, churu ---
 const PAR = { 5: 45, 6: 75, 7: 120, 8: 180, 9: 270, 10: 420, 11: 600 }; // seconds for the third star
+const par = s => (s.k === 2 && { 8: 300, 9: 360 }[s.n]) || PAR[s.n];
 const fish = () => icon('i-fish').replace('class="ic"', 'class="ic fish"');
 const starCount = () => Object.values(REC.stars).reduce((a, b) => a + b, 0);
 // --- daily missions: three a day, picked from the date so they stay put all day ---
@@ -1100,20 +1103,20 @@ onmessage = ({ data: { key, n, small } }) => { for (;;) try { return postMessage
 } catch { worker = null; } // no workers here: build on the main thread instead
 const key2 = (n, small) => n + (small ? 's' : '');
 const ask2 = (n, small) => { const key = key2(n, small); if (worker && !pool.busy[key]) { pool.busy[key] = true; worker.postMessage({ key, n, small }); } };
-const prefetch2 = (n, small) => { if (perLine(n) === 2 && !pool.ready[key2(n, small)]) ask2(n, small); };
+const prefetch2 = (n, small, two = perLine(n) === 2) => { if (two && !pool.ready[key2(n, small)]) ask2(n, small); };
 function board2(n, small, cb) {
   const key = key2(n, small);
-  if (pool.ready[key]) { const p = pool.ready[key]; pool.ready[key] = null; cb(p); return prefetch2(n, small); }
+  if (pool.ready[key]) { const p = pool.ready[key]; pool.ready[key] = null; cb(p); return prefetch2(n, small, true); }
   if (!worker) return cb(gen2(n, small));
   toast('새 판을 만드는 중이에요…');
-  pool.wait[key] = p => { cb(p); prefetch2(n, small); };
+  pool.wait[key] = p => { cb(p); prefetch2(n, small, true); };
   ask2(n, small);
 }
 function newGame(kind = 'free', level = REC.level) {
   if (kind === 'rush' || kind === 'one') return startRun(kind);
   RUN = null;
   const lv = kind === 'level' || kind === 'replay', n = kind === 'daily' ? 8 : lv ? lvSize(level) : size, rule = lv ? special(level) : '';
-  if (perLine(n) === 2) return board2(n, rule === 'small', p => start(kind, level, n, p.sol, p.reg, rule));
+  if (lv ? lvTwo(level) : perLine(n) === 2) return board2(n, rule === 'small', p => start(kind, level, n, p.sol, p.reg, rule));
   let cats, reg, key, tries = 0;
   if (kind === 'daily') { rand = seeded(+dayKey().replace(/-/g, '')); const p = gen(n); tune(p, 320); ({ cats, reg } = p); rand = Math.random; key = boardKey(reg); }
   else do { const p = gen(n, rule === 'knight'); if (lv && !rule) tune(p, levelTarget(level)); ({ cats, reg } = p); key = boardKey(reg); } while (SEEN.has(key) && ++tries < 100);
@@ -1123,8 +1126,8 @@ function newGame(kind = 'free', level = REC.level) {
 // rule: '' | 'knight' | 'small'; col: which palette color each region gets
 function start(kind, level, n, sol, reg, rule = '') {
   SEEN.add(boardKey(reg)); saveSeen();
-  S = { n, k: perLine(n), sol, reg, kind, level, rule, col: rule === 'small' ? paintRegions(reg, TILE.length) : [...Array(n).keys()], daily: kind === 'daily', day: dayKey() };
-  if (isLv(S)) { setRoom(level); prefetch2(lvSize(level + 1), special(level + 1) === 'small'); }
+  S = { n, k: sol.length / n, sol, reg, kind, level, rule, col: rule === 'small' ? paintRegions(reg, TILE.length) : [...Array(n).keys()], daily: kind === 'daily', day: dayKey() };
+  if (isLv(S)) { setRoom(level); prefetch2(lvSize(level + 1), special(level + 1) === 'small', lvTwo(level + 1)); }
   reset();
   pausedAt = 0; // a new game starts its own clock
   show('game');
@@ -1340,7 +1343,7 @@ function win() {
   const had = ITEMS.filter(it => it.at <= cleared()).length;
   if (S.kind === 'level' && S.level === R.level) R.level++;
   const perfect = S.lives === 3;
-  S.stars = 1 + perfect + (!S.hinted && sec <= PAR[S.n]);
+  S.stars = 1 + perfect + (!S.hinted && sec <= par(S));
   if (isLv(S)) R.stars[S.level] = Math.max(R.stars[S.level] || 0, S.stars);
   R.combo = perfect ? R.combo + 1 : 0; R.bestCombo = Math.max(R.bestCombo, R.combo);
   S.churu = 3 + S.stars * 2 + Math.min(R.combo, 10) + (S.daily ? 10 : 0);
@@ -1366,7 +1369,7 @@ function showResult(ok, sec, newBest) {
   $('resStars').innerHTML = ok ? [1, 2, 3].map(i => `<svg class="${i <= S.stars ? 'on' : ''}" style="animation-delay:${.15 + i * .18}s" aria-hidden="true"><use href="#i-star"/></svg>`).join('') : '';
   $('resStars').setAttribute('aria-label', ok ? `별 ${S.stars}개` : '');
   $('resReward').innerHTML = ok ? `<span class="reward">${icon('i-fish')}츄르 +${S.churu}</span>${REC.combo >= 2 ? `<span class="reward combo">${REC.combo}연속 완벽!</span>` : ''}${S.done.map(t => `<span class="reward">미션 완료: ${t}</span>`).join('')}${S.ev.map(t => `<span class="reward combo">이벤트 선물: ${t}</span>`).join('')}${S.lucky ? `<span class="reward lucky">${icon('i-gift')}행운 상자! ${S.lucky}</span>` : ''}` : '';
-  $('resText').textContent = ok ? `${S.kind === 'daily' ? '오늘의 퍼즐' : isLv(S) ? '레벨 ' + S.level : S.n + '칸 판'} 클리어 · ${fmt(sec)} · 힌트 +1${S.stars < 3 ? ' · ' + (S.lives < 3 ? `하트를 안 잃으면 별 ${S.stars + 1}개` : S.hinted ? '힌트 없이 깨면 별 3개' : `${fmt(PAR[S.n])} 안에 깨면 별 3개`) : ''}` : (S.daily ? '하트를 다 썼어요. 오늘의 퍼즐을 다시 해볼까요?' : '하트를 다 썼어요. 새 판으로 다시 도전해요!');
+  $('resText').textContent = ok ? `${S.kind === 'daily' ? '오늘의 퍼즐' : isLv(S) ? '레벨 ' + S.level : S.n + '칸 판'} 클리어 · ${fmt(sec)} · 힌트 +1${S.stars < 3 ? ' · ' + (S.lives < 3 ? `하트를 안 잃으면 별 ${S.stars + 1}개` : S.hinted ? '힌트 없이 깨면 별 3개' : `${fmt(par(S))} 안에 깨면 별 3개`) : ''}` : (S.daily ? '하트를 다 썼어요. 오늘의 퍼즐을 다시 해볼까요?' : '하트를 다 썼어요. 새 판으로 다시 도전해요!');
   $('resBadge').innerHTML = (ok && S.gift ? `<div class="giftcard"><svg viewBox="0 0 24 24" aria-hidden="true">${accSvg(S.gift)}</svg></div><span class="badge">새 꾸미기 선물: ${S.gift.name}!</span> ` : '') + (ok && newBest ? '<span class="badge">최고 기록!</span>' : ok && S.hinted ? '<p style="margin-top:6px">힌트를 쓴 판은 기록에 남지 않아요</p>' : '');
   $('resA').textContent = ok ? (S.kind === 'free' ? '다음 판' : `레벨 ${REC.level}`) : S.daily ? '다시 하기' : '새 판 도전';
   $('resB').textContent = '홈으로';
@@ -1453,8 +1456,8 @@ function resume(kind) {
 }
 function paintHome() {
   const n = lvSize(REC.level), cont = resumable('level');
-  $('levelBtn').innerHTML = `<span class="t"><small>${cont ? '하던 판 이어하기' : '다음 모험'}</small><b>레벨 ${REC.level}</b><em>${roomOf(REC.level).name} · ${n}×${n}${perLine(n) === 2 ? ' 두 마리' : ''} · ${special(REC.level) ? '특별 판: ' + RULE_NAME[special(REC.level)] : levelName(REC.level)}</em></span>${icon('i-play')}`;
-  if (!cont) prefetch2(n, special(REC.level) === 'small');
+  $('levelBtn').innerHTML = `<span class="t"><small>${cont ? '하던 판 이어하기' : '다음 모험'}</small><b>레벨 ${REC.level}</b><em>${roomOf(REC.level).name} · ${n}×${n}${lvTwo(REC.level) ? ' 두 마리' : ''} · ${special(REC.level) ? '특별 판: ' + RULE_NAME[special(REC.level)] : levelName(REC.level)}</em></span>${icon('i-play')}`;
+  if (!cont) prefetch2(n, special(REC.level) === 'small', lvTwo(REC.level));
   const c = cleared(), next = (Math.floor(c / 10) + 1) * 10, room = roomOf(next + 1);
   $('homeWins').innerHTML = `${ITEMS.some(it => it.at === next) && !REC.allWear ? '선물과 ' : ''}${room.name}까지 ${next - c}판`;
   $('homeStreak').innerHTML = `${fish()} 츄르 ${REC.churu}`;
