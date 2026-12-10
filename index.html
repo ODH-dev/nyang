@@ -595,7 +595,7 @@
     <li><span class="n">3</span>같은 색 구역에도 한 마리씩</li>
     <li><span class="n">4</span>고양이끼리는 대각선으로도 붙으면 안 돼요</li>
     <li><span class="n">2</span>레벨 31부터는 줄마다, 색마다 고양이가 두 마리씩이에요 (냥냥 점프 판만 한 마리)</li>
-    <li><span class="n"><svg class="ic" style="width:16px;height:16px"><use href="#i-star"/></svg></span>5레벨마다 특별 판이 나와요. 냥냥 점프는 체스 나이트 자리도 금지, 작은 방은 구역마다 한 마리, 색 없는 방은 색 없이 줄만 맞춰요.</li>
+    <li><span class="n"><svg class="ic" style="width:16px;height:16px"><use href="#i-star"/></svg></span>5레벨마다 특별 판이 나와요. 냥냥 점프는 체스 나이트 자리도 금지, 작은 방은 구역마다 한 마리만 들어가요.</li>
     <li><span class="n"><svg class="ic" style="width:16px;height:16px"><use href="#i-heart"/></svg></span>50레벨마다 보스 판이 나와요. 하트는 1개뿐이지만, 깨면 츄르와 힌트를 더 받아요. 레벨이 오를수록 판도 조금씩 어려워져요.</li>
     <li><span class="n"><svg class="ic" style="width:16px;height:16px"><use href="#i-x"/></svg></span>한 번 탭하면 고양이가 없는 칸에 X를 표시해요. 손가락으로 밀면 여러 칸을 한 번에 표시해요.</li>
     <li><span class="n"><svg class="ic" style="width:16px;height:16px"><use href="#i-paw"/></svg></span>두 번 탭하면 고양이를 놓아요. 틀리면 하트가 하나 줄어요.</li>
@@ -858,19 +858,6 @@ function paintRegions(reg, colors) {
   for (let g = 0; g < R; g++) { const used = new Set([...adj[g]].map(h => col[h])); const free = [...Array(colors).keys()].filter(i => !used.has(i)); col[g] = free[rnd(free.length)] ?? g % colors; }
   return col;
 }
-
-// --- '색 없는 방': no colors, only rows and columns (2 cats each); furniture cells are added until one answer is left ---
-function generateOpen(n) {
-  const sol = placeCats2(n), mine = new Set(sol), key = sol.join(), reg = Array.from({ length: n }, () => Array(n).fill(0)), block = new Set();
-  for (;;) {
-    // sample other answers and put furniture on the cell most of them use, so few pieces are needed
-    const hits = new Map();
-    countSolutions2(reg, 60, p => p.join() !== key && (p.forEach(k => mine.has(k) || hits.set(k, (hits.get(k) || 0) + 1 + rand())), true), block);
-    if (!hits.size) return { sol, reg, block: [...block] };
-    const top = [...hits].sort((a, b) => b[1] - a[1]).slice(0, 6); // a little randomness spreads the furniture out
-    block.add(top[rnd(top.length)][0]);
-  }
-}
 // Solve the board the way a person would and report the hardest trick needed.
 // tier 1: a row/col/color has one spot left · 2: a color sits in one line, or a spot would block a whole line
 // 3: two colors share two lines · 4: three or more share · 5: try-and-see · 6: needs guessing
@@ -1128,8 +1115,8 @@ const special = l => {
   const n = lvSize(l);
   if (l % 5 || restLevel(l) || n < 7 || isBoss(l)) return ''; // a boss board is hard enough as it is
   if (l <= 30 || l % 10 === 5) return n >= 10 ? 'small' : 'knight';
-  // past 30, the round tens bring 색 없는 방 (11x11 too, so the big levels keep two kinds of special board)
-  return 'open';
+  // past 30, the round tens are plain 2-cat boards (작은 방 from 10x10); 색 없는 방 was removed: it needed guessing
+  return n >= 10 ? 'small' : '';
 };
 // how hard a 2-cat level's board is, as a rank among a few built boards: climbs inside each size, then keeps climbing on 11x11
 const diff2 = l => {
@@ -1144,7 +1131,7 @@ const isBoss = l => l % 50 === 0;
 // rush has no hearts: a miss costs time instead
 const heartsOf = g => g.kind === 'one' ? 1 : g.kind === 'rush' ? 0 : isLv(g) && isBoss(g.level) ? 1 : 3;
 const BOSS_CHURU = 30, BOSS_HINTS = 2;
-const RULE_NAME = { knight: '냥냥 점프', small: '작은 방', open: '색 없는 방' };
+const RULE_NAME = { knight: '냥냥 점프', small: '작은 방' };
 const LEVEL_NAME = { 5: '처음', 6: '쉬움', 7: '보통', 8: '어려움', 9: '아주 어려움', 10: '두 마리', 11: '두 마리 큰 판' };
 // Every 10 levels the first one is a breather; otherwise difficulty climbs inside each size, and keeps climbing at 9x9.
 const restLevel = l => l > 10 && l % 10 === 1;
@@ -1215,8 +1202,8 @@ const isLv = g => g.kind === 'level' || g.kind === 'replay';
 // 2-cat boards can take a second or two, so a worker builds them off the main thread and keeps one ready per size.
 // f (0 easiest … 1 hardest, or null for any): build a few boards, grade them and keep the one at that rank
 const build2 = (n, rule, f) => {
-  const make = () => rule === 'open' ? generateOpen(n) : generate2(n, rule === 'small');
-  if (f == null || rule === 'open') return make();
+  const make = () => generate2(n, rule === 'small');
+  if (f == null) return make();
   const k = n >= 11 ? 3 : n >= 10 ? 6 : 10, all = [...Array(k)].map(make); // 11x11 boards take ~1s each to build
   all.forEach(p => p.score = grade2(p.reg).score);
   return all.sort((a, b) => a.score - b.score)[Math.round(f * (k - 1))];
@@ -1226,14 +1213,14 @@ const pool = { ready: {}, busy: {}, wait: {}, args: {} };
 let worker = null;
 try {
   const code = `let rand = Math.random; const rnd = n => Math.floor(rand() * n); const shuffle = ${shuffle};
-${[connected, placeCats2, growRegions2, moveCell, countSolutions2, generate2, generateOpen, grade2].join('\n')}
+${[connected, placeCats2, growRegions2, moveCell, countSolutions2, generate2, grade2].join('\n')}
 const build2 = ${build2};
 onmessage = ({ data: { key, n, rule, f } }) => { for (let t = 0; ; t++) try { return postMessage({ key, ...build2(n, rule, f) }); } catch (e) { if (t > 20) throw e; } };`;
   worker = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
   worker.onmessage = ({ data: p }) => { pool.busy[p.key] = false; const w = pool.wait[p.key]; if (w) { delete pool.wait[p.key]; w(p); } else pool.ready[p.key] = p; };
   worker.onerror = () => { worker = null; for (const key in pool.wait) { const w = pool.wait[key]; delete pool.wait[key]; w(gen2(...pool.args[key])); } };
 } catch { worker = null; } // no workers here: build on the main thread instead
-// rule: '' | 'small' | 'open' (the 2-cat-engine boards)
+// rule: '' | 'small' (the 2-cat-engine boards)
 const key2 = (n, rule, f) => n + rule + (f == null ? '' : '@' + f);
 const ask2 = (n, rule, f) => { const key = key2(n, rule, f); pool.args[key] = [n, rule, f]; if (worker && !pool.busy[key]) { pool.busy[key] = true; worker.postMessage({ key, n, rule, f }); } };
 const prefetch2 = (n, rule, two = perLine(n) === 2, f = null) => { if (two && !pool.ready[key2(n, rule, f)]) ask2(n, rule, f); };
@@ -1272,7 +1259,6 @@ const RULE_INTRO = {
   two: ['새 규칙: 두 마리씩!', ['가로줄마다 고양이 두 마리', '세로줄마다 고양이 두 마리', '같은 색 구역에도 두 마리', '고양이끼리는 여전히 대각선으로도 붙으면 안 돼요']],
   knight: ['특별 판: 냥냥 점프!', ['규칙은 그대로예요', '여기에 더해, 체스의 나이트처럼 한쪽으로 2칸 가고 옆으로 1칸 꺾은 자리에도 다른 고양이가 있으면 안 돼요', '고양이를 놓으면 점프 자리도 자동으로 표시돼요', '5레벨마다 특별 판이 나와요']],
   small: ['특별 판: 작은 방!', ['가로·세로줄마다는 두 마리 그대로예요', '대신 색 구역이 작게 쪼개져 있고, 구역마다 딱 한 마리예요', '고양이끼리는 대각선으로도 붙으면 안 돼요', '5레벨마다 특별 판이 나와요']],
-  open: ['특별 판: 색 없는 방!', ['색 구역이 없어요. 가로줄, 세로줄만 두 마리씩 맞추면 돼요', '갈색 칸은 가구라서 고양이가 못 들어가요', '고양이끼리는 대각선으로도 붙으면 안 돼요', '가구 자리를 단서 삼아 풀어 보세요']],
 };
 function introRule() {
   const id = S.rule || (S.k === 2 ? 'two' : '');
@@ -1305,7 +1291,7 @@ function reset() {
 function buildBoard() {
   const { n, reg } = S, b = $('board');
   b.style.setProperty('--n', n);
-  b.className = S.rule === 'open' ? 'open' : '';
+  b.className = '';
   b.innerHTML = '';
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
     const d = document.createElement('button'), g = reg[r][c];
@@ -1313,7 +1299,7 @@ function buildBoard() {
     const gap = (y, x) => edge(y, x) ? '4.5px' : '1.5px'; // wider gap where the color region changes
     d.className = S.block?.includes(r * n + c) ? 'cell block' : 'cell';
     d.dataset.cat = r % 2 ? 'b' : 'a'; // rows alternate, so both cats always show up
-    d.style.cssText += `--it:${gap(r-1,c)};--ib:${gap(r+1,c)};--il:${gap(r,c-1)};--ir:${gap(r,c+1)};--tile:${S.block?.includes(r * n + c) ? '#A87B57' : S.rule === 'open' ? '#FFB3CC' : TILE[S.col[g]]};--d:${(r + c) * 16}ms;--i:${r}`;
+    d.style.cssText += `--it:${gap(r-1,c)};--ib:${gap(r+1,c)};--il:${gap(r,c-1)};--ir:${gap(r,c+1)};--tile:${S.block?.includes(r * n + c) ? '#A87B57' : TILE[S.col[g]]};--d:${(r + c) * 16}ms;--i:${r}`;
     d.dataset.k = r * n + c;
     d.onclick = e => { if (e.detail === 0) tapCell(d); }; // keyboard Enter/Space; pointer input is handled below
     b.appendChild(d);
@@ -1323,7 +1309,7 @@ function buildBoard() {
 function buildFound() {
   // one cat face per color region; on 2-cat boards it fills in halfway after the first cat
   // '작은 방' boards have too many colors for chips; the count above still shows progress
-  $('found').innerHTML = S.rule === 'small' || S.rule === 'open' ? '' : S.reg.map((_, g) =>
+  $('found').innerHTML = S.rule === 'small' ? '' : S.reg.map((_, g) =>
     `<span class="fc" style="--tile:${TILE[g]}">${catSvg(g % 2 ? 'b' : 'a', '')}</span>`).join('');
 }
 
@@ -1392,7 +1378,7 @@ function paint() {
   got.forEach((v, g) => { if (!fc[g]) return; fc[g].classList.toggle('on', v === S.k); fc[g].classList.toggle('half', v > 0 && v < S.k); });
   $('foundCount').textContent = `${S.placed.size} / ${S.sol.length}`;
   const rb = document.querySelectorAll('.rulebar b'), one = t => ['', '한 마리', '두 마리', '세 마리'][t];
-  rb[0].textContent = S.rule === 'open' ? '없어요' : one(S.rule === 'small' ? 1 : S.k); rb[1].textContent = one(S.k); rb[2].textContent = S.rule === 'knight' ? '점프도 안 돼' : '안 닿기';
+  rb[0].textContent = one(S.rule === 'small' ? 1 : S.k); rb[1].textContent = one(S.k); rb[2].textContent = S.rule === 'knight' ? '점프도 안 돼' : '안 닿기';
   saveGame();
   $('undo').disabled = S.over || !S.hist?.length;
 }
@@ -1435,7 +1421,7 @@ function place(k, quiet) {
   // auto-mark cells this cat rules out: neighbors, and any row, col or region that now has all its cats
   const full = (f, cap = S.k) => [...S.placed].reduce((a, q) => a + (f(q / n | 0, q % n) ? 1 : 0), 0) >= cap;
   const rowFull = full(y => y === r), colFull = full((y, x) => x === c);
-  const regFull = S.rule !== 'open' && full((y, x) => reg[y][x] === reg[r][c], S.rule === 'small' ? 1 : S.k);
+  const regFull = full((y, x) => reg[y][x] === reg[r][c], S.rule === 'small' ? 1 : S.k);
   const jump = (y, x) => S.rule === 'knight' && Math.abs(y - r) * Math.abs(x - c) === 2;
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++)
     if (((rowFull && y === r) || (colFull && x === c) || (regFull && reg[y][x] === reg[r][c]) || (Math.abs(y-r) < 2 && Math.abs(x-c) < 2) || jump(y, x)) && !S.placed.has(y * n + x) && !S.block?.includes(y * n + x))
@@ -1591,8 +1577,8 @@ function show(view) {
   scrollTo(0, 0);
 }
 const resumable = kind => { const g = GAMES[kind];
-  // g.rule 'fat': a half-played board from the removed 뚱냥이 levels, started over
-  return !!g && g.rule !== 'fat' && (kind !== 'daily' || g.day === dayKey()) && (kind !== 'level' || g.level === REC.level) && (kind !== 'free' || g.n === size); };
+  // g.rule 'fat' / 'open': a half-played board from the removed 뚱냥이 / 색 없는 방 levels, started over
+  return !!g && g.rule !== 'fat' && g.rule !== 'open' && (kind !== 'daily' || g.day === dayKey()) && (kind !== 'level' || g.level === REC.level) && (kind !== 'free' || g.n === size); };
 function resume(kind) {
   if (S && S.kind === kind && !S.over) return show('game'); // still in memory: keeps undo history
   saveGame();
