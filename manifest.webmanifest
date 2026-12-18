@@ -3,8 +3,8 @@
  "short_name": "우리집 냥이들",
  "start_url": "./",
  "display": "standalone",
- "background_color": "#FFF6EC",
- "theme_color": "#FFF6EC",
+ "background_color": "#FBF6EE",
+ "theme_color": "#FBF6EE",
  "icons": [
   {
    "src": "icon-192.png",
@@ -16,5 +16,8 @@
    "sizes": "512x512",
    "type": "image/png"
   }
- ]
+ ],
+ "id": "./",
+ "lang": "ko",
+ "orientation": "portrait"
 }
